@@ -4,4 +4,3 @@ Pillow
 ultralytics
 opencv-python-headless
 plotly
-opencv-python
