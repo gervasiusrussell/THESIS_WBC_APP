@@ -1,6 +1,6 @@
 streamlit
 pandas
 Pillow
-ultralytics
-opencv-python-headless
 plotly
+ultralytics
+opencv-python-headless==4.10.0.84
