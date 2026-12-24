@@ -13,10 +13,9 @@ RUN apt-get update \
 WORKDIR /app
 
 # Dependencies first, so code changes do not reinstall them.
-# CPU-only PyTorch keeps the image much smaller than the default GPU build.
+# The extra index provides CPU-only PyTorch, much smaller than the default GPU build.
 COPY requirements.txt constraints.txt ./
-RUN pip install torch torchvision -c constraints.txt --index-url https://download.pytorch.org/whl/cpu \
-    && pip install -r requirements.txt -c constraints.txt
+RUN pip install -r requirements.txt -c constraints.txt --extra-index-url https://download.pytorch.org/whl/cpu
 
 COPY .streamlit ./.streamlit
 COPY best.pt streamlit_app.py wbc_counting.py ./

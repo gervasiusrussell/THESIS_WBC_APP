@@ -28,9 +28,7 @@ jobs:
       - name: Install system library for OpenCV
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1
       - name: Install dependencies
-        run: |
-          pip install torch torchvision -c constraints.txt --index-url https://download.pytorch.org/whl/cpu
-          pip install -r requirements-dev.txt -c constraints.txt
+        run: pip install -r requirements-dev.txt -c constraints.txt --extra-index-url https://download.pytorch.org/whl/cpu
       - name: Lint
         run: ruff check .
       - name: Test
