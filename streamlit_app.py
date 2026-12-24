@@ -2,9 +2,10 @@ import streamlit as st
 import pandas as pd
 from PIL import Image
 import cv2
-import numpy as np
 from ultralytics import YOLO
 import plotly.express as px
+
+from wbc_counting import add_counts, count_cells, empty_counts
 
 # 1. Konfigurasi Halaman
 st.set_page_config(page_title="WBC Detection & Counting Dashboard", layout="wide")
@@ -21,9 +22,7 @@ if 'history' not in st.session_state:
     st.session_state['history'] = []
     
 if 'aggregate_counts' not in st.session_state:
-    st.session_state['aggregate_counts'] = {
-        'Neutrophil': 0, 'Lymphocyte': 0, 'Monocyte': 0, 'Eosinophil': 0, 'Basophil': 0
-    }
+    st.session_state['aggregate_counts'] = empty_counts()
 
 if 'temp_output' not in st.session_state:
     st.session_state['temp_output'] = None
@@ -59,7 +58,7 @@ count_mode = st.sidebar.radio(
 # Tombol Reset Akumulasi
 st.sidebar.markdown("---")
 if st.sidebar.button("⚠️ Reset Seluruh Akumulasi", use_container_width=True):
-    st.session_state['aggregate_counts'] = {k: 0 for k in st.session_state['aggregate_counts']}
+    st.session_state['aggregate_counts'] = empty_counts()
     st.session_state['history'] = []
     st.session_state['temp_output'] = None
     st.sidebar.success("Semua data akumulasi dan riwayat berhasil di-reset!")
@@ -87,16 +86,12 @@ if page == "Deteksi Sel":
                 img_with_boxes = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
 
                 # Menghitung sebaran kelas awal
-                current_counts = {k: 0 for k in st.session_state['aggregate_counts']}
                 crops = []
                 
                 for box in result.boxes:
                     cls_id = int(box.cls[0])
                     conf_score = float(box.conf[0])
                     class_name = model.names[cls_id]
-                    
-                    if class_name in current_counts:
-                        current_counts[class_name] += 1
 
                     # Potongan gambar (crop) tiap sel
                     x1, y1, x2, y2 = map(int, box.xyxy[0])
@@ -106,6 +101,8 @@ if page == "Deteksi Sel":
                         "class": class_name,
                         "conf": conf_score
                     })
+
+                current_counts = count_cells(crop["class"] for crop in crops)
 
                 # Menyimpan ke penampung sementara
                 st.session_state['temp_output'] = {
@@ -163,8 +160,9 @@ if page == "Deteksi Sel":
                     'filename': temp_data['filename'],
                     'counts': edited_counts
                 })
-                for cell, count in edited_counts.items():
-                    st.session_state['aggregate_counts'][cell] += count
+                st.session_state['aggregate_counts'] = add_counts(
+                    st.session_state['aggregate_counts'], edited_counts
+                )
                 
                 st.toast("Data berhasil dikunci ke dalam akumulasi sesi!", icon="✅")
                 st.session_state['temp_output'] = None

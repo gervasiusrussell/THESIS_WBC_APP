@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Lint and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            constraints.txt
+            requirements*.txt
+      - name: Install system library for OpenCV
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1
+      - name: Install dependencies
+        run: |
+          pip install torch torchvision -c constraints.txt --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements-dev.txt -c constraints.txt
+      - name: Lint
+        run: ruff check .
+      - name: Test
+        run: pytest -v
+
+  docker:
+    name: Build and start the container
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - name: Build image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: wbc-app:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Start container and wait until healthy
+        run: |
+          docker run -d --name wbc -p 8501:8501 wbc-app:ci
+          curl --fail --silent --show-error --retry 30 --retry-delay 2 --retry-all-errors http://localhost:8501/_stcore/health
+      - name: Open the page inside the container with the real model
+        run: |
+          docker exec wbc python -c "
+          from streamlit.testing.v1 import AppTest
+          app = AppTest.from_file('/app/streamlit_app.py', default_timeout=120).run()
+          assert not app.exception, app.exception
+          print('Page opened:', app.title[0].value)"
+      - name: Show container logs on failure
+        if: failure()
+        run: docker logs wbc

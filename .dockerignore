@@ -1,0 +1,8 @@
+# Send only what the image needs
+*
+!.streamlit
+!best.pt
+!constraints.txt
+!requirements.txt
+!streamlit_app.py
+!wbc_counting.py
